@@ -23,11 +23,15 @@ function AdmProduto() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [formulario, setFormulario] = useState<ProdutoRequest>(formularioVazio);
-  const [arquivo, setArquivo] = useState<File | null>(null)
-  const [editandoId, setEditandoId] = useState<number | null>(null)
-  const [excluindo, setExcluindo] = useState<Produto | null>(null)
-  const [erro, setErro] = useState('')
-  const [mensagem, setMensagem] = useState('')
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [excluindo, setExcluindo] = useState<Produto | null>(null);
+  const [AlterandoAtivo, setAlterandoAtivo] = useState<Produto | null>(null);
+  const [atualizandoAtivo, setAtualizandoAtivo] = useState(false);
+  const [erroAtivo, setErroAtivo]= useState("");
+  const [mensagemAtivo, setMensagemAtivo] = useState("");
+  const [erro, setErro] = useState('');
+  const [mensagem, setMensagem] = useState('');
   const [salvando, setSalvando] = useState(false)
 
 
@@ -41,6 +45,15 @@ function AdmProduto() {
       .catch(() => setErro("Não foi possivel carregar os dados."))
 
   }, [])
+
+  function alterarCategoria(id: number) {
+    setFormulario(atual => ({
+      ...atual, categoriaIds: atual.categoriaIds.includes(id)
+        ? atual.categoriaIds.filter(valor => valor !== id)
+        : [...atual.categoriaIds, id]
+    }))
+  }
+
 
 
   function limparFormulario() {
@@ -79,6 +92,10 @@ function AdmProduto() {
         setProdutos(anteriores => [...anteriores, novo]);
         setMensagem('produtoCadastrado');
       }
+
+
+
+
       limparFormulario();
     } catch {
       setErro("Não foi possivel salvar o produto!")
@@ -103,6 +120,28 @@ function AdmProduto() {
     }
   }
 
+async function confirmarAlteracaoAtivo(){
+  if(!AlterandoAtivo || atualizandoAtivo)return;
+  const {id, ...dados} = AlterandoAtivo;
+  setAtualizandoAtivo(true);
+  setErroAtivo("")
+  setMensagemAtivo("");
+  try{
+    const atualizando = await produtoService.atualizar(id, {...dados, ativo:
+     !dados.ativo})
+     setProdutos(anteriores => anteriores.map(item.id === id ?
+      atualizando : item))
+      setMensagemAtivo(`produto ${atualizando.ativo ? 'ativado': 'inativado'}.`)
+  }catch{
+    setErroAtivo("Não foi possivel alterar o status do produto.")
+  }finally{
+    setAtualizandoAtivo(false);
+    setAlterandoAtivo(null);
+  }
+}
+
+
+
   return (
     <main>
       <h1>Pagina administrativa - bolos do Jacquin</h1>
@@ -122,8 +161,8 @@ function AdmProduto() {
                   <input
                     placeholder="Ex: Opera Éternelle"
                     type="text"
-                   value={formulario.nome}
-                   onChange={evento => setFormulario({...formulario, nome: evento.target.value})}
+                    value={formulario.nome}
+                    onChange={evento => setFormulario({ ...formulario, nome: evento.target.value })}
                   />
                 </div>
                 <div className="linha_form lf_linha">
@@ -131,10 +170,10 @@ function AdmProduto() {
                     <label htmlFor="">categorias</label>
                     {categorias.map(categoria =>
                       <label key={categoria.id}>
-                      <input type='checkbox'
-                      checked={formulario.categoriaIds.includes(categoria.id)}
-                      onChange={() => alterarCategoria(categoria.id)}></input>
-                      {categoria.nome}
+                        <input type='checkbox'
+                          checked={formulario.categoriaIds.includes(categoria.id)}
+                          onChange={() => alterarCategoria(categoria.id)}></input>
+                        {categoria.nome}
                       </label>
                     )}
                   </div>
@@ -149,7 +188,15 @@ function AdmProduto() {
                         />
                       </svg>
                     </label>
-                    <input type="file" name="img" id="img" />
+                    <input type="file"
+                      name="img"
+                      id="img"
+                      accept="image/png,image/jpeg,image/webp,
+                     image/gif"
+                      onChange={evento => setArquivo(evento.target.files?.[0] ??
+                        null)
+
+                      } />
                   </div>
                 </div>
                 <div className="linha_form lf_coluna">
@@ -159,7 +206,13 @@ function AdmProduto() {
                     name=""
                     id=""
                     rows={2}
-                    defaultValue={""}
+                    value={formulario.descricaoCurta}
+                    onChange={evento => setFormulario({
+                      ...
+                      formulario, descricaoCurta: evento.target.
+                        value
+                    })}
+                    required
                   />
                 </div>
               </div>
@@ -167,28 +220,62 @@ function AdmProduto() {
                 <div className="linha_form lf_linha">
                   <div className="input_valor lf_coluna">
                     <label htmlFor="">valor por quilo</label>
-                    <input type="text" name="" id="" />
+                    <input type="text"
+                      id="produto-preco"
+                      min='0'
+                      step="0.01"
+                      value={formulario.precoPorKg}
+                      onChange={evento => setFormulario({
+                        ...
+                        formulario, precoPorKg: Number(evento.target.
+                          value)
+                      })}
+                      required
+                    />
                   </div>
                   <div className="input_ativo lf_coluna">
                     <label htmlFor="">ativo</label>
-                    <input type="checkbox" name="" id="" />
+                    <input type="checkbox"
+                      id="produto-ativo"
+                      checked={formulario.ativo}
+                      onChange={evento => setFormulario({
+                        ...
+                        formulario, ativo: evento.target.checked
+                      })} />
                   </div>
                 </div>
                 <div className="linha_form lf_coluna">
                   <label htmlFor="">descrição longa</label>
                   <textarea
-                    name=""
-                    id=""
+                    id="produto-longa"
                     rows={7}
-                    placeholder="Ex: Um ícone da patisserie francesa, o Gâteau Opéra é uma celebração de texturas e sabores intensos. Composto por camadas finíssimas de biscuit joconde embebido em xarope de café, entrelaçadas com um sedoso creme de manteiga de café e ganache de chocolate belga 70%. Cada fatia é uma viagem sensorial à Belle Époque de Paris."
-                    defaultValue={""}
+                    placeholder="Ex: Um ícone da patisserie
+                     francesa, o Gâteau Opéra é uma celebração de
+                     texturas e sabores intensos. Composto por
+                     camadas finíssimas de biscuit joconde embebido 
+                     em xarope de café, entrelaçadas com um sedoso
+                     creme de manteiga de café e ganache de
+                     chocolate belga 70%. Cada fatia é uma viagem
+                     sensorial à Belle Époque de Paris."
+                    value={formulario.descricaoLonga}
+                    onChange={evento => setFormulario({
+                      ...
+                      formulario, descricaoLonga: evento.target.
+                        value
+                    })}
+                    required
                   />
                 </div>
               </div>
             </div>
             {erro && <p role='alert'>{erro} </p>}
             {mensagem && <p role='status'>{mensagem} </p>}
-            <input type="button" defaultValue="cadastrar" />
+            <button
+              type='submit'
+              disabled={salvando}
+            >
+              {salvando ? "salvando..." : "salvar alterações"}
+            </button>
           </form>
         </div>
       </section>
@@ -199,6 +286,8 @@ function AdmProduto() {
             <span>Liste des Produits</span>
             <hr />
           </div>
+          {erroAtivo && <p role='alert'> {erroAtivo} </p>}
+          {mensagemAtivo && <p role='status'> {mensagemAtivo} </p>}
           <table>
             <thead>
               <tr>
@@ -227,13 +316,17 @@ function AdmProduto() {
                         />
                       </svg>
                     </Button>
+                    <input type="chackbox"
+                    checked={produto.ativo}
+                    disabled={atualizandoAtivo}
+                    onChange={() => setAlterandoAtivo(produto)}
+                    />
+
+
 
                   </td>
                 </tr>
-              )
-              }
-
-
+              )}
             </tbody>
           </table>
         </div>
@@ -246,6 +339,16 @@ function AdmProduto() {
         textoCancelar='Cancelar'
         aoConfirmar={excluir}
         aoFechar={() => setExcluindo(null)}
+      />
+      <Dialog
+      title={`${AlterandoAtivo?.ativo ? 'inativar' : 'ativar'} Produto`}
+      mostrar={AlterandoAtivo!== null}
+      mensagem='Confirme a alteração de status do produto'
+      textoConfirmar={AlterandoAtivo?.ativo ? "inativar" : "ativar"}
+      aoConfirmar={confirmarAlteracaoAtivo}
+      aoFechar={() => {
+        if(!atualizandoAtivo) setAlterandoAtivo(null)
+      }}
       />
     </main>
   )
